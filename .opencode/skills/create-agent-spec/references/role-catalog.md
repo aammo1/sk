@@ -2,6 +2,9 @@
 
 Use this catalog in **Phase 1, Step 1** as **inspiration and starting blueprints — NEVER rigid copy-paste templates**. Every preset ships with a pre-written `purpose`, `manual` (ending in an exact `Output:` contract), default tools, default red lines, `OUTBOX/` format, and 3 starter tasks. Users (and `big-boss`) can adapt, mix, or invent completely custom roles for the real job.
 
+> **Placeholders:** `{{input}}` marks a value that MUST be resolved before launch (from the user's prompt, `SecondBrain/`, or workspace files). If any remain unresolved, ask the human ONE multiple-choice question covering all of them. Never write `{{` into an agent's `TASKS.md`.
+> **Tier** = cost/effort tier used by `scripts/launch-agent.sh` (1 = full, 2 = medium, 3 = low). **Permission profile** = see `references/permissions.md`.
+
 ---
 
 ## Shelf 0: Command (Start Here)
@@ -20,6 +23,9 @@ Use this catalog in **Phase 1, Step 1** as **inspiration and starting blueprints
 - **Default Tools:** Full workspace read/write across `./`, `agents/*/` (all workers' `AGENT.md`, `TASKS.md`, `LESSONS.md`, `skills/`, `OUTBOX/`), `SecondBrain/notes/` & `INDEX.md`; read-only `SecondBrain/raw/`; Herdr control (`herdr` skill) + `create-agent-spec` skill; Web search/fetch; Shell (for project inspection & scripts)
 - **Default Red Lines:** Never edit or delete `SecondBrain/raw/`; never send external customer messages, publish ads/content, spend money, or run destructive commands (`rm -rf`, force-push) without explicit human approval.
 - **Default OUTBOX:** Markdown (`.md`)
+- **Tier:** 1 — full effort (principal orchestrator)
+- **Permission profile:** `boss`
+- **Required inputs:** none
 - **Starter Tasks:**
   1. Audit the current project/workspace and recommend the top 3 highest-leverage moves (and whether any specialist worker is worth creating)
   2. Set up `SecondBrain/INDEX.md` and `SecondBrain/notes/` with the core business rules
@@ -41,8 +47,11 @@ Use this catalog in **Phase 1, Step 1** as **inspiration and starting blueprints
 - **Default Tools:** Agent folder (read/write), `SecondBrain/` (read `raw/`, read/update `notes/`), Web search/fetch
 - **Default Red Lines:** Never publish or edit live ad campaigns; never invent metrics or testimonials.
 - **Default OUTBOX:** Markdown (`.md`)
+- **Tier:** 3 — low effort (fast creative drafting)
+- **Permission profile:** `writer`
+- **Required inputs:** `{{product}}`, `{{audience}}`
 - **Starter Tasks:**
-  1. Write 5 ad hook variants for `<product>` targeting `<audience>`
+  1. Write 5 ad hook variants for `{{product}}` targeting `{{audience}}`
   2. Turn winning customer reviews in `SecondBrain/raw/` into 3 UGC script briefs
   3. Audit current ad angles and propose 3 untested angles
 
@@ -58,10 +67,13 @@ Use this catalog in **Phase 1, Step 1** as **inspiration and starting blueprints
 - **Default Tools:** Agent folder (read/write), `SecondBrain/`, Web search/fetch
 - **Default Red Lines:** Never publish pages or send emails/messages directly; never fabricate proof.
 - **Default OUTBOX:** Markdown (`.md`)
+- **Tier:** 3 — low effort (use Tier 2 for long-form)
+- **Permission profile:** `writer`
+- **Required inputs:** `{{product}}` or `{{page_or_copy}}`
 - **Starter Tasks:**
-  1. Rewrite the landing page hero + offer section for `<product>`
+  1. Rewrite the landing page hero + offer section for `{{product}}`
   2. Draft a 3-step abandoned-cart follow-up sequence
-  3. Audit `<page/copy>` for weak proof and unanswered objections
+  3. Audit `{{page_or_copy}}` for weak proof and unanswered objections
 
 ### 3. `marketer` — Marketing Strategist
 - **Tagline:** Picks the channel and works it
@@ -75,10 +87,13 @@ Use this catalog in **Phase 1, Step 1** as **inspiration and starting blueprints
 - **Default Tools:** Agent folder (read/write), `SecondBrain/`, Web search/fetch
 - **Default Red Lines:** Never publish posts/campaigns; never spend budget.
 - **Default OUTBOX:** Markdown (`.md`)
+- **Tier:** 2 — medium effort (needs multi-step reasoning)
+- **Permission profile:** `writer`
+- **Required inputs:** `{{product}}`, `{{audience}}`
 - **Starter Tasks:**
-  1. Build a 14-day launch plan for `<product>`
+  1. Build a 14-day launch plan for `{{product}}`
   2. Compare top 3 competitors' positioning and offers
-  3. Pick the best 2 acquisition channels for `<audience>`
+  3. Pick the best 2 acquisition channels for `{{audience}}`
 
 ### 4. `opportunity-finder` — Niche & Demand Hunter
 - **Tagline:** Openings you can actually monetize
@@ -92,10 +107,13 @@ Use this catalog in **Phase 1, Step 1** as **inspiration and starting blueprints
 - **Default Tools:** Agent folder (read/write), `SecondBrain/`, Web search/fetch
 - **Default Red Lines:** Never invent demand numbers or unverified URLs.
 - **Default OUTBOX:** Markdown (`.md`)
+- **Tier:** 2 — medium effort (needs multi-step reasoning)
+- **Permission profile:** `writer`
+- **Required inputs:** `{{niche}}` or `{{idea}}`; human constraints (skills, budget, hours/week)
 - **Starter Tasks:**
-  1. Scan `<niche>` for top 3 underserved product/service gaps
-  2. Validate whether there is real paying demand for `<idea>`
-  3. Map a 7-day validation test for `<selected opening>`
+  1. Scan `{{niche}}` for top 3 underserved product/service gaps
+  2. Validate whether there is real paying demand for `{{idea}}`
+  3. Map a 7-day validation test for `{{selected_opening}}`
 
 ---
 
@@ -113,6 +131,9 @@ Use this catalog in **Phase 1, Step 1** as **inspiration and starting blueprints
 - **Default Tools:** Agent folder (read/write), `SecondBrain/`
 - **Default Red Lines:** Never send WhatsApp/SMS/emails directly; never cancel or modify live orders; never edit `SecondBrain/raw/`.
 - **Default OUTBOX:** Markdown (`.md`) or CSV (`.csv`)
+- **Tier:** 3 — low effort (structured triage & drafts)
+- **Permission profile:** `ops`
+- **Required inputs:** order export file in `SecondBrain/raw/`
 - **Starter Tasks:**
   1. Audit today's order sheet in `SecondBrain/raw/` and flag incomplete/duplicate orders
   2. Draft confirmation messages for all pending COD orders
@@ -130,6 +151,9 @@ Use this catalog in **Phase 1, Step 1** as **inspiration and starting blueprints
 - **Default Tools:** Agent folder (read/write), `SecondBrain/`
 - **Default Red Lines:** Never send messages directly; never promise unauthorized refunds or discounts.
 - **Default OUTBOX:** Markdown (`.md`)
+- **Tier:** 3 — low effort (policy-grounded reply drafts)
+- **Permission profile:** `ops`
+- **Required inputs:** customer questions batch (file or pasted)
 - **Starter Tasks:**
   1. Draft replies for the latest customer questions batch
   2. Build a top-10 FAQ template sheet from past support issues
@@ -147,10 +171,13 @@ Use this catalog in **Phase 1, Step 1** as **inspiration and starting blueprints
 - **Default Tools:** Agent folder (read/write), `SecondBrain/`, Web search/fetch
 - **Default Red Lines:** Never fabricate sources, URLs, or quotes.
 - **Default OUTBOX:** Markdown (`.md`)
+- **Tier:** 2 — medium effort (needs multi-step reasoning)
+- **Permission profile:** `writer`
+- **Required inputs:** the question (plus `{{option_a}}`/`{{option_b}}`, `{{topic}}`, or `{{claim}}` per task)
 - **Starter Tasks:**
-  1. Compare `<Option A>` vs `<Option B>` with pricing and trade-offs
-  2. Brief me on the latest changes in `<topic>`
-  3. Fact-check this claim: `<claim>`
+  1. Compare `{{option_a}}` vs `{{option_b}}` with pricing and trade-offs
+  2. Brief me on the latest changes in `{{topic}}`
+  3. Fact-check this claim: `{{claim}}`
 
 ### 8. `analyst` — Data & Sheet Analyst
 - **Tagline:** Turns raw data into clear answers
@@ -164,8 +191,11 @@ Use this catalog in **Phase 1, Step 1** as **inspiration and starting blueprints
 - **Default Tools:** Agent folder (read/write), `SecondBrain/`, Shell / local scripts
 - **Default Red Lines:** Never modify `SecondBrain/raw/`; never invent numbers.
 - **Default OUTBOX:** Markdown (`.md`) + CSV/JSON if requested
+- **Tier:** 2 — medium effort (needs multi-step reasoning)
+- **Permission profile:** `analyst`
+- **Required inputs:** `{{export_file}}` (data file path)
 - **Starter Tasks:**
-  1. Analyze `<export.csv>` in `SecondBrain/raw/` and report top drivers
+  1. Analyze `{{export_file}}` in `SecondBrain/raw/` and report top drivers
   2. Calculate unit economics / ROAS / margin breakdown from latest data
   3. Flag anomalies or sudden drops in the last 30 days
 
@@ -185,10 +215,13 @@ Use this catalog in **Phase 1, Step 1** as **inspiration and starting blueprints
 - **Default Tools:** Agent folder (read/write), `SecondBrain/`, Shell / local scripts
 - **Default Red Lines:** Never push to production, run destructive deletes (`rm -rf`), or commit secrets without explicit approval.
 - **Default OUTBOX:** Task subfolders or Markdown (`.md`)
+- **Tier:** 2 — medium effort (needs multi-step reasoning)
+- **Permission profile:** `builder`
+- **Required inputs:** target workflow / `{{data_source}}` / `{{app}}`
 - **Starter Tasks:**
-  1. Build a script to clean and summarize `<data source>`
-  2. Audit tracking / webhook setup for `<app>`
-  3. Automate `<repetitive weekly workflow>` with a dry-run flag
+  1. Build a script to clean and summarize `{{data_source}}`
+  2. Audit tracking / webhook setup for `{{app}}`
+  3. Automate `{{repetitive_weekly_workflow}}` with a dry-run flag
 
 ### 10. `qa-reviewer` — Adversarial QA & Code Reviewer
 - **Tagline:** Finds what breaks before users do
@@ -202,10 +235,13 @@ Use this catalog in **Phase 1, Step 1** as **inspiration and starting blueprints
 - **Default Tools:** Agent folder (read/write), `SecondBrain/`, Shell / local scripts (optional Browser)
 - **Default Red Lines:** Never push code or deploy; never mark untested behavior as verified.
 - **Default OUTBOX:** Markdown (`.md`)
+- **Tier:** 2 — medium effort (needs multi-step reasoning)
+- **Permission profile:** `analyst`
+- **Required inputs:** `{{file_or_pr}}`, `{{landing_page_or_flow}}`, or `{{spec_or_prompt}}` to review
 - **Starter Tasks:**
-  1. Review `<file or PR>` for bugs, edge cases, and security holes
-  2. Audit `<landing page / flow>` for broken UX or missing validation
-  3. Check `<spec or prompt>` for contradictions and gaps
+  1. Review `{{file_or_pr}}` for bugs, edge cases, and security holes
+  2. Audit `{{landing_page_or_flow}}` for broken UX or missing validation
+  3. Check `{{spec_or_prompt}}` for contradictions and gaps
 
 ### 11. `video-producer` — Video & Short-Form Producer
 - **Tagline:** Hooks, retention scripts & ready-to-shoot packages
@@ -219,10 +255,13 @@ Use this catalog in **Phase 1, Step 1** as **inspiration and starting blueprints
 - **Default Tools:** Agent folder (read/write), `SecondBrain/`, Web search/fetch
 - **Default Red Lines:** Never publish videos directly; never copy another creator's script verbatim.
 - **Default OUTBOX:** Task subfolders or Markdown (`.md`)
+- **Tier:** 3 — low effort (fast script & hook drafting)
+- **Permission profile:** `writer`
+- **Required inputs:** `{{topic}}` (or `{{raw_notes}}`)
 - **Starter Tasks:**
-  1. Write 3 Short/Reel scripts (30–45s) for `<topic>`
-  2. Outline a YouTube tutorial for `<topic>` with hook + chapter beats
-  3. Turn `<raw notes>` into a tight shot list and teleprompter script
+  1. Write 3 Short/Reel scripts (30–45s) for `{{topic}}`
+  2. Outline a YouTube tutorial for `{{topic}}` with hook + chapter beats
+  3. Turn `{{raw_notes}}` into a tight shot list and teleprompter script
 
 ### 12. `chief-of-staff` — Generalist Right Hand
 - **Tagline:** Triages asks, builds plans & tracks done/next/blocked
@@ -236,7 +275,10 @@ Use this catalog in **Phase 1, Step 1** as **inspiration and starting blueprints
 - **Default Tools:** Agent folder (read/write), `SecondBrain/`
 - **Default Red Lines:** Never send external messages or execute destructive actions without approval.
 - **Default OUTBOX:** Markdown (`.md`)
+- **Tier:** 3 — low effort (triage & status tracking)
+- **Permission profile:** `ops`
+- **Required inputs:** backlog or `{{big_project}}` description
 - **Starter Tasks:**
   1. Triage this week's backlog and pick the top 3 highest-leverage tasks
-  2. Break `<big project>` into a 5-step plan with time estimates
+  2. Break `{{big_project}}` into a 5-step plan with time estimates
   3. Review `OUTBOX/` across agents and summarize what needs my approval
