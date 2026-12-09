@@ -30,7 +30,7 @@
 - **Decision:** Register agents as `hc` templates as an **optional later-task shortcut** (never overwriting templates we did not create, marked with `<!-- created-by=create-agent-spec -->`). By default, `register-hc-template.sh` namespaces template names as `<workspace-slug>-<agent-name>` (pass `--global` to opt into an un-namespaced `<agent-name>`) and includes the agent's permission flags from `scripts/perm-flags.sh` so template launches keep the same boundaries and never collide across workspaces. Keep `launch-agent.sh` as the primary launcher for initial crew setup because `hc templates` does not configure `herdr.space`/`herdr.tab` labels, `herdr-app` pane/tab names, or the 4-pane `workers` overflow guard.
 - **Usage:**
   ```bash
-  scripts/register-hc-template.sh <workspace-root> <agent-name> [--harness agy|claude|codex|opencode] [--global]
+  scripts/register-hc-template.sh <workspace-root> <agent-name> [--harness agy|claude|codex|opencode|pi] [--global]
   hc run --bg --cwd <workspace-root> <workspace-slug>-<agent-name> "compare X vs Y"
   ```
 

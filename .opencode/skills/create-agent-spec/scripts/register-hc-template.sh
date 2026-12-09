@@ -4,12 +4,12 @@ set -euo pipefail
 # Register or update an hc template for a workspace agent (idempotent).
 # Namespaces templates as <workspace-slug>-<agent-name> by default to avoid
 # collisions across workspaces (use --global for an un-namespaced name).
-# Usage: register-hc-template.sh <workspace-root> <agent-name> [--harness agy|claude|codex|opencode] [--global]
+# Usage: register-hc-template.sh <workspace-root> <agent-name> [--harness agy|claude|codex|opencode|pi] [--global]
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
-  echo "Usage: $(basename "$0") <workspace-root> <agent-name> [--harness agy|claude|codex|opencode] [--global]" >&2
+  echo "Usage: $(basename "$0") <workspace-root> <agent-name> [--harness agy|claude|codex|opencode|pi] [--global]" >&2
   exit 2
 }
 
@@ -66,7 +66,7 @@ if [ -z "$HARNESS" ]; then
   if [ -n "${HC_TERMINAL_ID:-}" ] && command -v hc >/dev/null 2>&1; then
     detected="$(hc get "$HC_TERMINAL_ID" --json 2>/dev/null | jq -r '.foreground.name // empty' 2>/dev/null || true)"
     case "$detected" in
-      agy|claude|codex|opencode) HARNESS="$detected" ;;
+      agy|claude|codex|opencode|pi) HARNESS="$detected" ;;
     esac
   fi
   HARNESS="${HARNESS:-agy}"
@@ -113,8 +113,14 @@ case "$HARNESS" in
   opencode)
     CMD_PARTS=(opencode)
     ;;
+  pi)
+    CMD_PARTS=(pi --name "$AGENT_NAME")
+    [ "$TIER" = 1 ] && CMD_PARTS+=(--thinking high)
+    [ "$TIER" = 2 ] && CMD_PARTS+=(--thinking medium)
+    [ "$TIER" = 3 ] && CMD_PARTS+=(--thinking low)
+    ;;
   *)
-    echo "Unsupported harness '$HARNESS' (expected agy, claude, codex, or opencode)" >&2
+    echo "Unsupported harness '$HARNESS' (expected agy, claude, codex, opencode, or pi)" >&2
     exit 1
     ;;
 esac

@@ -94,6 +94,25 @@ case "$H" in
     echo "WARN: opencode permissions need env OPENCODE_CONFIG_CONTENT=..." >&2
     enf none
     ;;
+  pi) # verified via `pi --help` on this host (no path-scoped write deny CLI flag)
+    case "$P" in
+      boss)
+        enf none
+        ;;
+      writer)
+        emit --tools "+grep,+find,+ls" --exclude-tools "bash,powershell"
+        enf partial
+        ;;
+      ops)
+        emit --no-mcp --tools "+grep,+find,+ls" --exclude-tools "bash,powershell"
+        enf partial
+        ;;
+      analyst|builder)
+        emit --no-mcp
+        enf partial
+        ;;
+    esac
+    ;;
   *)
     echo "WARN: unknown harness $H" >&2
     exit 2

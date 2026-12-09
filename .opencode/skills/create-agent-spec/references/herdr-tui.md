@@ -15,9 +15,9 @@ Follow `~/.agents/skills/herdr/SKILL.md` with the same 2-tab (`big-boss` + `work
 ### Tier & permissions
 
 - **Effort tier flags** (pass after `--` in `herdr agent start`):
-  - **Tier 1 (`big-boss`):** none (`agy`, `claude`, `codex --no-daemon`, `opencode`)
-  - **Tier 2 (`builder`, `qa-reviewer`, `analyst`, `researcher`, `marketer`, `opportunity-finder`, `custom`):** `agy --effort medium`, `claude --model sonnet`, `codex --no-daemon -c model_reasoning_effort="medium"`, `opencode` (none)
-  - **Tier 3 (`ads-creator`, `copywriter`, `order-ops`, `support-agent`, `video-producer`, `chief-of-staff`):** `agy --effort low`, `claude --model haiku`, `codex --no-daemon -c model_reasoning_effort="low"`, `opencode` (none)
+  - **Tier 1 (`big-boss`):** `agy` (none), `pi --thinking high`, `claude` (none), `codex --no-daemon`, `opencode` (none)
+  - **Tier 2 (`builder`, `qa-reviewer`, `analyst`, `researcher`, `marketer`, `opportunity-finder`, `custom`):** `agy --effort medium`, `pi --thinking medium`, `claude --model sonnet`, `codex --no-daemon -c model_reasoning_effort="medium"`, `opencode` (none)
+  - **Tier 3 (`ads-creator`, `copywriter`, `order-ops`, `support-agent`, `video-producer`, `chief-of-staff`):** `agy --effort low`, `pi --thinking low`, `claude --model haiku`, `codex --no-daemon -c model_reasoning_effort="low"`, `opencode` (none)
 - **Permission args:** Run `scripts/perm-flags.sh <harness> <profile> <workspace> <name>`. It prints one CLI argument per line on stdout and `ENFORCEMENT=<level>` on stderr. Append those args after `--` alongside the tier flags.
 
 3. **Start & prompt the agent (with cost-tiered & permission native args after `--`):**

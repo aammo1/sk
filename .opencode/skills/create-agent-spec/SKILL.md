@@ -65,7 +65,7 @@ Run the deterministic launcher from `<workspace-root>`:
 
 ```bash
 bash ~/.agents/skills/create-agent-spec/scripts/launch-agent.sh \
-  --name <name> --workspace "<workspace-root>" --role <role> --profile <profile> --tier <1|2|3> [--harness <agy|claude|codex|opencode>] [--new-tab] [--worktree]
+  --name <name> --workspace "<workspace-root>" --role <role> --profile <profile> --tier <1|2|3> [--harness <agy|claude|codex|opencode|pi>] [--new-tab] [--worktree]
 ```
 
 - **Always pass `--profile` and `--tier`** (the values written in `AGENT.md`). Custom roles fail with exit `2` without them.

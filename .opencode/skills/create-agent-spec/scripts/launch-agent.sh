@@ -13,7 +13,7 @@ NAME="" WS="" ROLE="" HARNESS="" TIER="" PROFILE="" RAW_CMD=""
 USE_WORKTREE=0 DRY_RUN=0 NEW_TAB=0
 
 usage() {
-  echo "Usage: launch-agent.sh --name <agent> --workspace <root> [--role <role>] [--harness agy|claude|codex|opencode] [--tier 1|2|3] [--profile boss|writer|ops|analyst|builder] [--new-tab] [--worktree] [--cmd \"<cmd>\"] [--dry-run]" >&2
+  echo "Usage: launch-agent.sh --name <agent> --workspace <root> [--role <role>] [--harness agy|claude|codex|opencode|pi] [--tier 1|2|3] [--profile boss|writer|ops|analyst|builder] [--new-tab] [--worktree] [--cmd \"<cmd>\"] [--dry-run]" >&2
   exit 2
 }
 
@@ -78,9 +78,9 @@ if [ "$RUNTIME" = "desktop" ] && [ -n "${HC_TERMINAL_ID:-}" ]; then
 fi
 
 if [ -z "$HARNESS" ]; then
-  case "$CALLER_HARNESS" in agy|claude|codex|opencode) HARNESS="$CALLER_HARNESS" ;; *) HARNESS="agy" ;; esac
+  case "$CALLER_HARNESS" in agy|claude|codex|opencode|pi) HARNESS="$CALLER_HARNESS" ;; *) HARNESS="agy" ;; esac
 fi
-case "$HARNESS" in agy|claude|codex|opencode) ;; *) echo "Unsupported harness: $HARNESS" >&2; exit 2 ;; esac
+case "$HARNESS" in agy|claude|codex|opencode|pi) ;; *) echo "Unsupported harness: $HARNESS" >&2; exit 2 ;; esac
 
 if [ -z "$TIER" ]; then
   case "$ROLE" in
@@ -123,6 +123,12 @@ case "$HARNESS" in
     ;;
   opencode) # verified: `opencode --help` has no --model flag at top-level
     PROMPT_ARGS=(--prompt "$KICKOFF")
+    ;;
+  pi) # verified via `pi --help` on this host
+    [ "$TIER" = 1 ] && TIER_ARGS=(--name "$NAME" --thinking high)
+    [ "$TIER" = 2 ] && TIER_ARGS=(--name "$NAME" --thinking medium)
+    [ "$TIER" = 3 ] && TIER_ARGS=(--name "$NAME" --thinking low)
+    PROMPT_ARGS=(-- "$KICKOFF")
     ;;
 esac
 
