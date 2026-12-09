@@ -10,10 +10,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HERDR_APP="${HERDR_APP:-$HOME/.local/bin/herdr-app}"
 NAME="" WS="" ROLE="" HARNESS="" TIER="" PROFILE="" RAW_CMD=""
-USE_WORKTREE=0 DRY_RUN=0
+USE_WORKTREE=0 DRY_RUN=0 NEW_TAB=0
 
 usage() {
-  echo "Usage: launch-agent.sh --name <agent> --workspace <root> [--role <role>] [--harness agy|claude|codex|opencode] [--tier 1|2|3] [--profile boss|writer|ops|analyst|builder] [--worktree] [--cmd \"<cmd>\"] [--dry-run]" >&2
+  echo "Usage: launch-agent.sh --name <agent> --workspace <root> [--role <role>] [--harness agy|claude|codex|opencode] [--tier 1|2|3] [--profile boss|writer|ops|analyst|builder] [--new-tab] [--worktree] [--cmd \"<cmd>\"] [--dry-run]" >&2
   exit 2
 }
 
@@ -25,6 +25,7 @@ while [ $# -gt 0 ]; do
     --harness) HARNESS="${2:-}"; shift 2 ;;
     --tier) TIER="${2:-}"; shift 2 ;;
     --profile) PROFILE="${2:-}"; shift 2 ;;
+    --new-tab) NEW_TAB=1; shift ;;
     --worktree) USE_WORKTREE=1; shift ;;
     --cmd) RAW_CMD="${2:-}"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
@@ -40,25 +41,39 @@ WS="$(cd "$WS" && pwd)"
 AGENT_DIR="$WS/agents/$NAME"
 [ -f "$AGENT_DIR/AGENT.md" ] || { echo "Missing $AGENT_DIR/AGENT.md" >&2; exit 2; }
 
-if PLACEHOLDERS="$(grep -Rn "{{" "$AGENT_DIR" 2>/dev/null)"; then
+if PLACEHOLDERS="$(grep -rn --exclude-dir=skills "{{" "$AGENT_DIR" 2>/dev/null)"; then
   echo "unresolved placeholders:" >&2
   echo "$PLACEHOLDERS" >&2
   exit 2
 fi
 
 ROLE="${ROLE:-$NAME}"
+
+# Profile/Tier: CLI flag > AGENT.md (**Profile:** / **Tier:**) > preset role map.
+md_field() { sed -nE "s/^\*\*$1:\*\*[[:space:]]*\`?([a-z0-9]+)\`?.*/\1/p" "$AGENT_DIR/AGENT.md" | head -n1; }
+[ -n "$PROFILE" ] || PROFILE="$(md_field Profile)"
+[ -n "$TIER" ] || TIER="$(md_field Tier)"
+case "$ROLE" in
+  big-boss|ads-creator|copywriter|marketer|opportunity-finder|order-ops|support-agent|researcher|analyst|builder|qa-reviewer|video-producer|chief-of-staff) ;;
+  *) [ -n "$PROFILE" ] && [ -n "$TIER" ] || { echo "Custom role '$ROLE' needs --profile and --tier (or **Profile:**/**Tier:** lines in AGENT.md)" >&2; exit 2; } ;;
+esac
 if [ -n "${HC_TERMINAL_SOCKET:-}" ] && command -v hc >/dev/null 2>&1; then RUNTIME="desktop"
 elif [ "${HERDR_ENV:-}" = "1" ] && command -v herdr >/dev/null 2>&1; then RUNTIME="tui"
 else RUNTIME="outside"; fi
 
 [ "$RUNTIME" = "tui" ] && { echo "Herdr TUI detected: follow references/herdr-tui.md" >&2; exit 6; }
 
-SPACE_ID="" CALLER_HARNESS=""
+SPACE_ID="" CALLER_HARNESS="" CALLER_TAB_ID="" CALLER_PANE_ID=""
 if [ "$RUNTIME" = "desktop" ] && [ -n "${HC_TERMINAL_ID:-}" ]; then
   CALLER_JSON="$(hc get "$HC_TERMINAL_ID" --json 2>/dev/null || true)"
   if [ -n "$CALLER_JSON" ]; then
     SPACE_ID="$(printf '%s' "$CALLER_JSON" | jq -r '.labels["herdr.space"] // empty' 2>/dev/null || true)"
+    CALLER_TAB_ID="$(printf '%s' "$CALLER_JSON" | jq -r '.labels["herdr.tab"] // empty' 2>/dev/null || true)"
     CALLER_HARNESS="$(printf '%s' "$CALLER_JSON" | jq -r '.foreground.name // empty' 2>/dev/null || true)"
+  fi
+  if [ -x "$HERDR_APP" ] && CALLER_LS="$("$HERDR_APP" ls 2>/dev/null)"; then
+    CALLER_PANE_ID="$(printf '%s' "$CALLER_LS" | jq -r --arg tid "$HC_TERMINAL_ID" '.spaces[]?.tabs[]?.terminals[]? | select(.terminal == $tid) | .pane // empty' 2>/dev/null | head -n1 || true)"
+    [ -n "$CALLER_TAB_ID" ] || CALLER_TAB_ID="$(printf '%s' "$CALLER_LS" | jq -r --arg tid "$HC_TERMINAL_ID" '.spaces[]?.tabs[]? | select(.terminals[]?.terminal == $tid) | .id // empty' 2>/dev/null | head -n1 || true)"
   fi
 fi
 
@@ -141,6 +156,20 @@ fi
 
 print_dry() { printf 'DRY:'; printf ' %q' "$@"; printf '\n'; }
 
+# A terminal is "alive" if live and its foreground is not a bare shell (dead harness left by --keep/restart).
+term_alive() {
+  hc get "$1" --json 2>/dev/null | jq -e '(.state == "live") and ((.foreground.argv // []) as $a | ($a | length) != 1 or (($a[0] // "") | test("(^|/)(ba|z|fi|da)?sh$") | not))' >/dev/null 2>&1
+}
+# Free a name held by a dead/finished terminal so it can be relaunched.
+free_name() {
+  hc get "$1" --json >/dev/null 2>&1 || return 0
+  echo "WARN: replacing dead terminal '$1'" >&2
+  if [ "$DRY_RUN" -eq 1 ]; then print_dry hc kill "$1"; print_dry hc rm "$1"; return 0; fi
+  hc kill "$1" >/dev/null 2>&1 || true
+  for _ in 1 2 3 4 5; do hc rm "$1" >/dev/null 2>&1 && return 0; sleep 1; done
+  echo "Could not free terminal name '$1'" >&2; exit 5
+}
+
 if [ "$RUNTIME" = "outside" ]; then
   printf 'cd %q &&' "$WS"; printf ' %q' "${CMD[@]}"; printf '\n'
   exit 3
@@ -184,20 +213,73 @@ app_do() {
   "$HERDR_APP" do "$@" >/dev/null 2>&1 || true
 }
 
+start_crew_watch() {
+  local boss_target="$1"
+  if [ ! -f "$SCRIPT_DIR/crew-watch.sh" ]; then
+    WATCHER="missing"
+    return 0
+  fi
+  if term_alive crew-watch; then
+    # Reuse crew-watch only if it is already watching this exact boss and workspace.
+    if hc get crew-watch --json 2>/dev/null | jq -e --arg b "$boss_target" --arg w "$WS" \
+      '(.foreground.argv // []) | (index($b) != null) and (index($w) != null)' >/dev/null 2>&1; then
+      WATCHER="already-running"
+      return 0
+    fi
+    echo "WARN: restarting crew-watch for boss '$boss_target' in '$WS'" >&2
+    if [ "$DRY_RUN" -eq 1 ]; then
+      print_dry hc kill crew-watch
+      print_dry hc rm crew-watch
+    else
+      hc kill crew-watch >/dev/null 2>&1 || true
+      for _ in 1 2 3 4 5; do hc rm crew-watch >/dev/null 2>&1 && break; sleep 1; done
+    fi
+  else
+    free_name crew-watch
+  fi
+  CW_CMD=(hc run --name crew-watch --cwd "$WS" --bg --keep --outlive-parent --label "herdr.space=$SPACE_ID" -- bash "$SCRIPT_DIR/crew-watch.sh" --boss "$boss_target" --workspace "$WS")
+  if [ "$DRY_RUN" -eq 1 ]; then print_dry "${CW_CMD[@]}"; else "${CW_CMD[@]}" >/dev/null || true; fi
+  WATCHER="started"
+}
+
+IS_BOSS=0
+if [ "$ROLE" = "big-boss" ] || [ "$NAME" = "big-boss" ]; then IS_BOSS=1; fi
+
+# Default for big-boss inside Herdr Desktop: adopt the current window/tab in-place (pass --new-tab to spawn a separate tab).
+IN_PLACE=0
+if [ "$IS_BOSS" -eq 1 ] && [ "$NEW_TAB" -eq 0 ] && [ -n "${HC_TERMINAL_ID:-}" ] && [ -z "$RAW_CMD" ] && [ "$USE_WORKTREE" -eq 0 ]; then
+  IN_PLACE=1
+fi
+
+if [ "$IN_PLACE" -eq 1 ]; then
+  EXISTING_ADDR="$(hc get "$NAME" --json 2>/dev/null | jq -r '.address // empty' 2>/dev/null || true)"
+  if [ -n "$EXISTING_ADDR" ] && [ "$EXISTING_ADDR" != "$HC_TERMINAL_ID" ] && term_alive "$NAME"; then
+    echo "Agent $NAME is already running in another terminal ($EXISTING_ADDR); send it RELOAD: instead" >&2
+    exit 7
+  fi
+else
+  if term_alive "$NAME"; then echo "Agent $NAME is already running (send it RELOAD: instead)" >&2; exit 7; fi
+  free_name "$NAME"
+fi
+
 WATCHER=""
-if [ "$ROLE" = "big-boss" ] || [ "$NAME" = "big-boss" ]; then
+if [ "$IN_PLACE" -eq 1 ]; then
+  LOCATION="current-tab"
+  TID="$HC_TERMINAL_ID"
+  ENFORCEMENT="none"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    print_dry hc label "$HC_TERMINAL_ID" "herdr.agent=$NAME"
+  else
+    hc label "$HC_TERMINAL_ID" "herdr.agent=$NAME" >/dev/null 2>&1 || true
+  fi
+  [ -n "$CALLER_TAB_ID" ] && app_do tab.rename --id "$CALLER_TAB_ID" --name "big-boss"
+  [ -n "$CALLER_PANE_ID" ] && app_do pane.rename --pane "$CALLER_PANE_ID" --name "big-boss"
+  start_crew_watch "$HC_TERMINAL_ID"
+elif [ "$IS_BOSS" -eq 1 ]; then
   LOCATION="big-boss-tab"
   launch_hc hc run --json --name "$NAME" --cwd "$CWD" --bg --keep --no-parent --outlive-parent --label "herdr.space=$SPACE_ID" -- "${CMD[@]}"
   app_do tab.rename --id "adopt:tb:$TID" --name "big-boss"
-  if [ ! -f "$SCRIPT_DIR/crew-watch.sh" ]; then
-    WATCHER="missing"
-  elif hc get crew-watch --json >/dev/null 2>&1; then
-    WATCHER="already-running"
-  else
-    CW_CMD=(hc run --name crew-watch --cwd "$WS" --bg --keep --outlive-parent --label "herdr.space=$SPACE_ID" -- bash "$SCRIPT_DIR/crew-watch.sh" --boss "$NAME" --workspace "$WS")
-    if [ "$DRY_RUN" -eq 1 ]; then print_dry "${CW_CMD[@]}"; else "${CW_CMD[@]}" >/dev/null || true; fi
-    WATCHER="started"
-  fi
+  start_crew_watch "$NAME"
 else
   PANES=0
   if [ -x "$HERDR_APP" ] && LS_JSON="$("$HERDR_APP" ls 2>/dev/null)"; then
@@ -218,7 +300,9 @@ else
 fi
 
 STATUS="dry-run"
-if [ "$DRY_RUN" -eq 0 ]; then
+if [ "$IN_PLACE" -eq 1 ]; then
+  [ "$DRY_RUN" -eq 0 ] && STATUS="in-place"
+elif [ "$DRY_RUN" -eq 0 ]; then
   STATUS=""
   for _ in $(seq 1 15); do
     GET_JSON="$(hc get "$NAME" --json 2>/dev/null || true)"

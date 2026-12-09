@@ -19,16 +19,21 @@ Show its pre-filled **slug, tagline, default tools, red lines, and 3 starter tas
 
 *(If the user picks **A** and all Required inputs are resolved, skip Steps 2–6 and execute **Phase 2 + Phase 3** immediately!)*
 
-### Step 2: Bounded Tool Loadout
+### Step 2: Bounded Tool Loadout & Effort Tier
 Ask which tools this agent is **allowed** to use (everything else is forbidden):
-- **A)** `agents/<agent-name>/` (read/write) + `SecondBrain/raw/` (read-only) + `SecondBrain/notes/` & `INDEX.md` (read, append permanent business rules only) *(always included)*
-- **B)** Peer agent messaging via Herdr (`hc` / `herdr` + symlinked `herdr` skill) *(enabled by default)*
+- **A)** `agents/<agent-name>/` (read/write) + `SecondBrain/` (read-only; only `big-boss` updates `notes/` & `INDEX.md`, workers propose updates in `OUTBOX/`) *(always included)*
+- **B)** Peer agent messaging via Herdr (`hc` / `herdr` + symlinked `herdr` skill) *(requires shell — `analyst`, `builder`, or `boss`; no-shell `writer`/`ops` workers coordinate via `OUTBOX/` + `DONE:`/`BLOCKED:` instead)*
 - **C)** Web search / fetch
 - **D)** Browser control (e.g., BrowserOS neo via MCP)
 - **E)** Shell / local script execution (and project repo read/write if building/testing code)
 - **F)** Specific external APIs or MCP servers (ask user to list them)
 
-Map the answer to one permission profile (`boss | writer | ops | analyst | builder`, see `references/permissions.md`): no shell + web → `writer`; no shell + no web → `ops`; shell, no repo writes → `analyst`; shell + repo writes → `builder`.
+Map the tool choice to one **Profile** (`boss | writer | ops | analyst | builder`, see `references/permissions.md`) and confirm the **Tier** (`1 | 2 | 3`):
+- **Profile mapping:** no shell + web → `writer`; no shell + no web → `ops`; shell (or peer `hc` messaging), no repo writes → `analyst`; shell + repo writes → `builder`; workspace-wide orchestrator → `boss`.
+- **Tier mapping (confirm or override):**
+  - **Tier 2 (Recommended default for custom roles):** medium effort — multi-step reasoning, analysis, research, or coding (`analyst`, `builder`, `writer` strategist)
+  - **Tier 3:** low/fast effort — routine drafting, triage, or repetitive ops (`writer` drafting, `ops`)
+  - **Tier 1:** full effort — master orchestrator (`boss`)
 
 ### Step 3: Agent-Specific Skills
 Ask what skills this agent needs:

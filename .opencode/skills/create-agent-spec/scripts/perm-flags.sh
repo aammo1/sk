@@ -24,29 +24,30 @@ esac
 
 case "$H" in
   agy)
-    raw_dir="${WS}/SecondBrain/raw"
+    raw_dir="${WS}/SecondBrain/raw/"
+    raw_rel="SecondBrain/raw/"
     case "$P" in
       boss)
-        settings=$(jq -cn --arg raw "$raw_dir" \
-          '{permissions:{deny:[("write_file(" + $raw + ")")]}}')
+        settings=$(jq -cn --arg raw "$raw_dir" --arg rel "$raw_rel" \
+          '{permissions:{deny:[("write_file(" + $raw + ")"),("write_file(" + $rel + ")")]}}')
         emit --settings "$settings"
         enf partial
         ;;
       writer)
-        settings=$(jq -cn --arg raw "$raw_dir" \
-          '{permissions:{deny:[("write_file(" + $raw + ")"),"command(*)"]}}')
+        settings=$(jq -cn --arg raw "$raw_dir" --arg rel "$raw_rel" \
+          '{permissions:{deny:[("write_file(" + $raw + ")"),("write_file(" + $rel + ")"),"command(*)"]}}')
         emit --sandbox --settings "$settings"
         enf partial
         ;;
       ops)
-        settings=$(jq -cn --arg raw "$raw_dir" \
-          '{permissions:{deny:[("write_file(" + $raw + ")"),"command(*)","read_url(*)","execute_url(*)","download_url(*)"]}}')
+        settings=$(jq -cn --arg raw "$raw_dir" --arg rel "$raw_rel" \
+          '{permissions:{deny:[("write_file(" + $raw + ")"),("write_file(" + $rel + ")"),"command(*)","read_url(*)","execute_url(*)","download_url(*)"]}}')
         emit --sandbox --settings "$settings"
         enf partial
         ;;
       analyst|builder)
-        settings=$(jq -cn --arg raw "$raw_dir" \
-          '{permissions:{deny:[("write_file(" + $raw + ")"),"read_url(*)","execute_url(*)","download_url(*)"]}}')
+        settings=$(jq -cn --arg raw "$raw_dir" --arg rel "$raw_rel" \
+          '{permissions:{deny:[("write_file(" + $raw + ")"),("write_file(" + $rel + ")"),"read_url(*)","execute_url(*)","download_url(*)"]}}')
         if [[ "$P" == "analyst" ]]; then
           emit --sandbox --settings "$settings"
         else

@@ -38,7 +38,7 @@ If `<workspace-root>/AGENTS.md` does not exist (or lacks `<!-- herdr-crew-router
 <!-- herdr-crew-router -->
 ## Herdr Agent Crew Identity (Compaction Recovery)
 If you are running as a named Herdr agent (`big-boss` or a worker under `agents/<name>/`) and your conversation was compacted or resumed:
-1. Check your live agent name (`hc get "${HC_TERMINAL_ID}" --json` -> `.name`, or `herdr agent get "${HERDR_PANE_ID}"` -> `.result.agent.name`).
+1. Check your live agent name (`hc get "${HC_TERMINAL_ID}" --json` -> `.name // .labels["herdr.agent"]`, or `herdr agent get "${HERDR_PANE_ID}"` -> `.result.agent.name`). If shell access is denied for your profile (`writer`/`ops`), identify your agent folder from your kickoff prompt/history (`agents/<name>/`).
 2. If `.name` matches `agents/<name>/`, re-read `agents/<name>/AGENT.md`, `agents/<name>/TASKS.md`, `agents/<name>/LESSONS.md`, and `SecondBrain/INDEX.md` before acting, and stay strictly inside that role.
 <!-- /herdr-crew-router -->
 ```
@@ -52,8 +52,9 @@ agents/<agent-name>/
 ├── AGENT.md
 ├── TASKS.md
 ├── LESSONS.md
-├── skills/        (symlink ~/.agents/skills/herdr → skills/herdr when peer messaging is on;
-│                   big-boss also gets ~/.agents/skills/create-agent-spec)
+├── skills/        (symlink ~/.agents/skills/herdr → skills/herdr ONLY for shell-enabled profiles
+│                   `boss`, `analyst`, `builder`; omit for no-shell `writer`/`ops`.
+│                   `big-boss` also gets ~/.agents/skills/create-agent-spec)
 └── OUTBOX/        (+ OUTBOX/drafts/ if the Draft-first ambiguity policy is chosen)
 ```
 
@@ -70,6 +71,8 @@ Use workspace-root-relative paths (`agents/<agent-name>/...` and `SecondBrain/..
 **Working Directory:** `.` (workspace root)
 **Agent Home Folder:** `agents/<agent-name>/`
 **Shared Knowledge:** `SecondBrain/INDEX.md`
+**Profile:** <boss|writer|ops|analyst|builder>
+**Tier:** <1|2|3>
 
 ## 1. Mission
 <2-3 sentence purpose from preset or custom spec>
@@ -83,12 +86,12 @@ Use workspace-root-relative paths (`agents/<agent-name>/...` and `SecondBrain/..
 2. **Work:** Follow the Operating Manual inside your Boundaries. Never edit `SecondBrain/raw/`.
 3. **Finish a deliverable (2 steps + final line):**
    1. Save it to `agents/<agent-name>/OUTBOX/<OUTBOX naming pattern>`.
-   2. In TASKS.md, move the item to `## Done` as `- [x] YYYY-MM-DD — <task> → agents/<agent-name>/OUTBOX/<file>`.
+   2. In TASKS.md, move the item to `## Done` (crew-watch detects completion from this line) as `- [x] YYYY-MM-DD — <task> → agents/<agent-name>/OUTBOX/<file>`.
    3. End your turn with exactly one final line: `DONE: agents/<agent-name>/OUTBOX/<file>` (or `BLOCKED: <question with A/B/C>`).
 - Quick questions/status checks: reply directly, with no OUTBOX file and no TASKS update.
 - **Lessons:** only after a real correction, append `- [self|unverified] When X -> do Y` to LESSONS.md. Never prune or edit existing lessons.
 - **RELOAD:** if a message starts with `RELOAD:`, re-read AGENT.md, TASKS.md, and LESSONS.md before doing anything else.
-- **Shared truth:** update `SecondBrain/notes/` + `INDEX.md` only when a permanent business rule changes.
+- **Shared truth:** `SecondBrain/notes/` + `INDEX.md` are owned by `big-boss` (single writer). *(For workers: propose permanent business-rule updates inside your `OUTBOX/` deliverable for `big-boss` to merge. For `big-boss`: update `SecondBrain/notes/` + `INDEX.md` when a permanent business rule changes.)*
 
 ## 4. Boundaries
 **Enforcement:** <full|partial|none> (<harness>, profile <profile>). Where not enforced, these rules are conventions you must still follow.
@@ -96,10 +99,11 @@ Use workspace-root-relative paths (`agents/<agent-name>/...` and `SecondBrain/..
 - **Allowed:**
   - Read/write inside `agents/<agent-name>/` (own agent folder)
   - Read `SecondBrain/raw/` (strictly read-only)
-  - Read `SecondBrain/notes/` & `SecondBrain/INDEX.md` (append permanent business rules only)
+  - Read `SecondBrain/notes/` & `SecondBrain/INDEX.md` *(for `big-boss` only: also update them when a permanent business rule changes; workers propose updates in `OUTBOX/`)*
   - <Additional tools/MCPs/workspace permissions — for big-boss, include full read/write across workspace & `agents/*/`>
 - **Forbidden (Hard Red Lines):** Everything not listed above, plus:
   - Editing or deleting anything in `SecondBrain/raw/`
+  - Editing `SecondBrain/notes/` or `SecondBrain/INDEX.md` directly *(omit this line for `big-boss`)*
   - Modifying other agents' folders in `agents/*/` *(omit this line for `big-boss`)*
   - <Hard red lines from preset / Step 4>
 - **Anti-Retry Rule:** If a task or step hits a hard red line, refuse once, state the exact reason, and **do not retry or rephrase**. Let the human perform it outside the agent.
@@ -120,9 +124,11 @@ If any requirement is unclear:
 2. List your open questions (A / B / C with recommended options) at the top of the draft.
 3. Do not take any external or irreversible action until the human confirms.
 
-<!-- Include Section 6 ONLY when Herdr peer messaging is enabled (default): -->
+<!-- Include Section 6A for shell-enabled profiles (`boss`, `analyst`, `builder`) when peer messaging is on; include Section 6B instead for no-shell profiles (`writer`, `ops`). NEVER include both. -->
+
+<!-- Section 6A (shell-enabled profiles: boss, analyst, builder): -->
 ## 6. Peer Agent Communication (Herdr Desktop & Herdr TUI)
-You can coordinate with other live agents running in Herdr. First detect which Herdr runtime you are inside (inside sandboxed harnesses like `agy`, `hc` and `herdr-app` talk to user sockets outside the workspace — retry with `BypassSandbox: true` if a sandboxed call fails with a read-only/socket error):
+You can coordinate with other live agents running in Herdr. First detect which Herdr runtime you are inside (inside sandboxed harnesses like `agy --sandbox`, `hc` and `herdr-app` talk to user sockets outside the workspace — retry with `BypassSandbox: true` if a sandboxed call fails with a read-only/socket error):
 
 - **If `test -n "${HC_TERMINAL_SOCKET:-}"` (Herdr Desktop — `hc` CLI):**
   1. **Discover peers:** `hc ls`
@@ -141,6 +147,13 @@ You can coordinate with other live agents running in Herdr. First detect which H
 - **No ping-pong (max 2 hops):** At most **2 peer round-trips** per task. If a peer's reply still leaves you blocked — or bounces the task back to you — **stop messaging peers** and ask the human one short multiple-choice question.
 - Never answer a peer's `blocked` approval/question dialog on the human's behalf (never use `hc send --force`) — stop and notify the human.
 - Never kill or close terminals, workspaces, tabs, or panes you did not create.
+
+<!-- Section 6B (no-shell profiles: writer, ops): -->
+## 6. Handoffs (No Shell Access)
+Your permission profile (`<writer|ops>`) denies shell commands, so you cannot run `hc` or `herdr`.
+- Hand off finished work by saving it to `agents/<agent-name>/OUTBOX/<file>`, moving the task to `## Done` in `TASKS.md`, and ending your turn with `DONE: agents/<agent-name>/OUTBOX/<file>`.
+- Escalate blockers by ending your turn with `BLOCKED: <short multiple-choice question A/B/C>`.
+- `crew-watch` / `big-boss` routes your outputs and questions to other agents or the human.
 ```
 
 ## 5. big-boss addendum (append to big-boss AGENT.md only)
@@ -150,7 +163,8 @@ You can coordinate with other live agents running in Herdr. First detect which H
 - **On a `CREW-WATCH:` message** (the `crew-watch` watcher types these into your terminal when you are idle; several are joined with ` | `):
   - `WORKER DONE: <name> → <path>` → open the file and review it against the worker's Output contract. Then report it to the human or assign the next task.
   - `WORKER BLOCKED: <name> — <question>` → answer it yourself if it is within the project rules, otherwise ask the human. Reply with `hc send <name> "<answer>"`.
-  - `WORKER IDLE: <name> — …` → run `hc read <name>` and find out why it stopped without a DONE/BLOCKED line.
+  - `WORKER EXITED: <name> — …` → worker terminal exited with active tasks remaining; run `hc read <name>` to see why and relaunch if needed.
+  - `WORKER IDLE: <name> — …` *(only if `crew-watch` was started with `--report-idle`)* → run `hc read <name>` and find out why it stopped without a DONE/BLOCKED line.
   - `WORKER NEEDS HUMAN: <name> …` → tell the human. Never answer a worker's approval prompt yourself, and never use `hc send --force`.
 - **On a child note** (Herdr may also type its own notes about workers): run `hc read <worker>`, find its last `DONE:` or `BLOCKED:` line, open the OUTBOX file, and review it.
 - **crew-watch is optional plumbing:** the human can stop it with `hc kill crew-watch`. If it is not running, check workers with `hc ls` at the start of each of your turns.
@@ -186,6 +200,6 @@ You can coordinate with other live agents running in Herdr. First detect which H
 ## 8. Post-generation check
 
 ```bash
-grep -R "{{" agents/<agent-name>/ && echo "FAIL: unresolved placeholders" || echo "OK"
+grep -rn --exclude-dir=skills "{{" agents/<agent-name>/ && echo "FAIL: unresolved placeholders" || echo "OK"
 test ! -e agents/<agent-name>/log.md
 ```

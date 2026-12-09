@@ -16,21 +16,22 @@
     - `error` (string | null, set by `hc` when a template file cannot be parsed)
     - Note: `TemplateInfo` has no `cwd` or `labels` fields; pass `--cwd` and `--label` to `hc run` at launch time.
   - **Task substitution (`terminal.run` in `hc schema` & `hc --skill`):** `hc` starts `command` interactively, waits up to 60s for readiness, and sends the template body plus the task argument(s) as the first message. There is no `{task}` placeholder; `command` must launch the interactive harness (without `-i` or `--prompt`).
-  - **Example (`~/.config/herdr-core/templates/researcher.md`):**
+  - **Example (`~/.config/herdr-core/templates/myproj-researcher.md`):**
+    *(Note: `hc` parses frontmatter `key: value` literally — do not wrap `description` or `command` in outer quotes.)*
     ```markdown
     ---
-    name: researcher
-    description: "Researcher — Deep web & workspace research"
-    command: agy --effort medium
+    name: myproj-researcher
+    description: Researcher — Deep web & workspace research
+    command: agy --effort medium --sandbox --settings '{"permissions":{"deny":["write_file(/path/to/myproj/SecondBrain/raw/)","write_file(SecondBrain/raw/)","command(*)"]}}'
     ---
     <!-- created-by=create-agent-spec -->
     Your home folder is agents/researcher/. Read agents/researcher/AGENT.md, agents/researcher/TASKS.md, agents/researcher/LESSONS.md, and SecondBrain/INDEX.md, then complete the task below:
     ```
-- **Decision:** Register agents as `hc` templates as an **optional later-task shortcut** (never overwriting templates we did not create, marked with `<!-- created-by=create-agent-spec -->`). Keep `launch-agent.sh` as the primary launcher for initial crew setup because `hc templates` does not configure `herdr.space`/`herdr.tab` labels, `herdr-app` pane/tab names, or the 4-pane `workers` overflow guard. Use workspace-relative paths (`agents/<agent-name>/...`) in the template body so one global template works across workspaces when `--cwd <workspace-root>` is passed.
+- **Decision:** Register agents as `hc` templates as an **optional later-task shortcut** (never overwriting templates we did not create, marked with `<!-- created-by=create-agent-spec -->`). By default, `register-hc-template.sh` namespaces template names as `<workspace-slug>-<agent-name>` (pass `--global` to opt into an un-namespaced `<agent-name>`) and includes the agent's permission flags from `scripts/perm-flags.sh` so template launches keep the same boundaries and never collide across workspaces. Keep `launch-agent.sh` as the primary launcher for initial crew setup because `hc templates` does not configure `herdr.space`/`herdr.tab` labels, `herdr-app` pane/tab names, or the 4-pane `workers` overflow guard.
 - **Usage:**
   ```bash
-  scripts/register-hc-template.sh <workspace-root> <agent-name>
-  hc run --bg --cwd <workspace-root> <agent-name> "compare X vs Y"
+  scripts/register-hc-template.sh <workspace-root> <agent-name> [--harness agy|claude|codex|opencode] [--global]
+  hc run --bg --cwd <workspace-root> <workspace-slug>-<agent-name> "compare X vs Y"
   ```
 
 ## herdr-crew personas

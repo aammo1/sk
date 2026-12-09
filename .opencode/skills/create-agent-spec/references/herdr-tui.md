@@ -6,7 +6,7 @@ Follow `~/.agents/skills/herdr/SKILL.md` with the same 2-tab (`big-boss` + `work
 
 1. **Auto-detect harness (`--kind`):** Inspect `herdr agent get "$HERDR_PANE_ID"` (`.result.agent.kind`) or `herdr agent`.
 2. **Create layout at `<workspace-root>` (`--cwd "<workspace-root>"`):**
-   - **For `big-boss`:** Create a dedicated tab (`herdr tab create --workspace "$HERDR_WORKSPACE_ID"`), read `.result.root_pane.pane_id`, and `cd "<workspace-root>"` if needed.
+   - **For `big-boss`:** Adopt the current tab in-place by renaming it `big-boss` (`herdr tab rename "$HERDR_TAB_ID" big-boss`) and taking over `agents/big-boss/AGENT.md` in the current session — or, if a separate tab is requested, create one (`herdr tab create --workspace "$HERDR_WORKSPACE_ID"`), read `.result.root_pane.pane_id`, and `cd "<workspace-root>"` if needed.
    - **For specialist workers (shared `workers` tab with split panes):**
      Check `herdr tab list --workspace "$HERDR_WORKSPACE_ID"`:
      - If no `workers` tab exists yet, create it (`herdr tab create --workspace "$HERDR_WORKSPACE_ID"`), rename it `workers` (`herdr tab rename <TAB_ID> workers` — verified via `herdr tab rename --help`), and use its `.result.root_pane.pane_id`.

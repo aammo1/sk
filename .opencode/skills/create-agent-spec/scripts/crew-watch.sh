@@ -20,10 +20,11 @@ WORKSPACE=""
 ONCE=0
 DRY_RUN=0
 MIN_GAP=30
+REPORT_IDLE=0
 
 usage() {
   cat <<'EOF'
-Usage: crew-watch.sh --boss <boss-name> --workspace <root> [--once] [--dry-run] [--min-gap 30]
+Usage: crew-watch.sh --boss <boss-name> --workspace <root> [--once] [--dry-run] [--min-gap 30] [--report-idle]
 
 Options:
   --boss <name>       Boss terminal name to notify (required)
@@ -31,6 +32,7 @@ Options:
   --once              Process current worker states once, deliver, then exit
   --dry-run           Print messages prefixed with "DRY: ", never call hc send
   --min-gap <secs>    Minimum seconds between sends to boss (default: 30)
+  --report-idle       Also notify boss when a worker with active tasks goes idle without DONE/BLOCKED
   -h, --help          Show this help
 EOF
 }
@@ -59,6 +61,10 @@ while [ "$#" -gt 0 ]; do
       [ "$#" -ge 2 ] || { echo "Error: --min-gap requires a value" >&2; exit 2; }
       MIN_GAP="$2"
       shift 2
+      ;;
+    --report-idle)
+      REPORT_IDLE=1
+      shift
       ;;
     -h|--help)
       usage
@@ -117,17 +123,17 @@ ensure_state_file() {
 
 is_worker() {
   local name="$1"
+  local addr="${2:-}"
   [ -n "$name" ] || return 1
   [ "$name" != "$BOSS" ] || return 1
+  [ -z "$addr" ] || [ "$addr" != "$BOSS_ADDR" ] || return 1
   [ "$name" != "crew-watch" ] || return 1
   [ -f "$WORKSPACE/agents/$name/AGENT.md" ]
 }
 
 check_boss_alive() {
-  local info state
-  info="$(hc get "$BOSS" --json 2>/dev/null)" || return 1
-  state="$(printf '%s' "$info" | jq -r '.state // empty' 2>/dev/null || true)"
-  [ "$state" = "live" ]
+  # Live AND not a bare shell left behind by an exited harness.
+  hc get "$BOSS" --json 2>/dev/null | jq -e '(.state == "live") and ((.foreground.argv // []) as $a | ($a | length) != 1 or (($a[0] // "") | test("(^|/)(ba|z|fi|da)?sh$") | not))' >/dev/null 2>&1
 }
 
 boss_idle() {
@@ -147,41 +153,83 @@ last_signal() {
     || true
 }
 
+# Primary signal: new "- [x]" lines under "## Done" in agents/<name>/TASKS.md.
+done_lines() {
+  local f="$WORKSPACE/agents/$1/TASKS.md"
+  [ -f "$f" ] || return 0
+  awk '/^## Done/{d=1;next} /^## /{d=0} d && /^- \[x\]/' "$f" | tr -d '\r'
+}
+has_active_tasks() {
+  local f="$WORKSPACE/agents/$1/TASKS.md"
+  [ -f "$f" ] || return 1
+  awk '/^## Active/{a=1;next} /^## /{a=0} a && /^- \[ \]/' "$f" \
+    | tr -d '\r' \
+    | grep -Evi '^- \[ \][[:space:]]*Awaiting first task[[:space:]]*$' \
+    | grep -q .
+}
+new_done_lines() {
+  local seen="$STATE_DIR/$1.done"
+  [ -f "$seen" ] || : > "$seen"
+  done_lines "$1" | grep -Fxv -f "$seen" || true
+}
+mark_done_seen() { done_lines "$1" > "$STATE_DIR/$1.done"; }
+
+# classify_worker sets CW_MSG (text), CW_KEY (dedup key), CW_DONE (1 = mark TASKS.md seen on delivery).
+# Returns 0 when an actionable notification should be sent, or 1 to suppress noise.
 classify_worker() {
   local name="$1"
   local status="${2:-}"
-  local sig path q check_path
+  local event="${3:-status}"
+  local new sig path turn
+  CW_DONE=0
+  CW_MSG=""
+  CW_KEY=""
 
   if [ "$status" = "blocked" ]; then
-    printf 'WORKER NEEDS HUMAN: %s is waiting on an approval prompt' "$name"
+    CW_MSG="WORKER NEEDS HUMAN: $name is waiting on an approval prompt"; CW_KEY="$CW_MSG"
     return 0
   fi
 
+  new="$(new_done_lines "$name")"
+  if [ -n "$new" ]; then
+    path="$(printf '%s\n' "$new" | sed -E 's/.*→[[:space:]]*//; s/`//g; s/[[:space:]]+$//' | paste -sd ',' -)"
+    CW_MSG="WORKER DONE: $name → $path"; CW_KEY="$CW_MSG"; CW_DONE=1
+    return 0
+  fi
+
+  # Fallback: screen-scraped DONE/BLOCKED line.
   sig="$(last_signal "$name")"
+  if [[ "$sig" == BLOCKED:\ * ]]; then
+    CW_MSG="WORKER BLOCKED: $name — ${sig#BLOCKED: }"; CW_KEY="$CW_MSG"
+    return 0
+  fi
   if [[ "$sig" == DONE:\ * ]]; then
-    path="${sig#DONE: }"
-    path="$(printf '%s' "$path" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
-    if [[ "$path" == /* ]]; then
-      check_path="$path"
-      if [[ "$check_path" == "$WORKSPACE"/* ]] && [ -e "$check_path" ]; then
-        printf 'WORKER DONE: %s → %s' "$name" "$path"
-        return 0
-      fi
-    elif [ -n "$path" ] && [ -e "$WORKSPACE/$path" ]; then
-      printf 'WORKER DONE: %s → %s' "$name" "$path"
+    path="$(printf '%s' "${sig#DONE: }" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+    path="${path#"$WORKSPACE"/}"
+    if [ -n "$path" ] && [ -e "$WORKSPACE/$path" ] && ! grep -qF "$path" "$STATE_DIR/$name.done" 2>/dev/null; then
+      CW_MSG="WORKER DONE: $name → $path (TASKS.md not updated)"; CW_KEY="$CW_MSG"
       return 0
     fi
-    printf 'WORKER IDLE: %s — no DONE/BLOCKED line, check: hc read %s' "$name" "$name"
+  fi
+
+  # Terminal exited while active tasks remain: always alert boss.
+  if [ "$event" = "finished" ]; then
+    if has_active_tasks "$name"; then
+      CW_MSG="WORKER EXITED: $name — exited with active tasks left, check: hc read $name"; CW_KEY="$CW_MSG"
+      return 0
+    fi
+    return 1
+  fi
+
+  # Routine idle without DONE/BLOCKED (e.g. quick reply or no active tasks): suppress by default.
+  if [ "$REPORT_IDLE" -eq 1 ] && has_active_tasks "$name"; then
+    turn="$(hc get "$name" --json 2>/dev/null | jq -r '.turn // empty' 2>/dev/null || true)"
+    CW_MSG="WORKER IDLE: $name — no DONE/BLOCKED line, check: hc read $name"; CW_KEY="$CW_MSG#turn${turn}"
     return 0
   fi
 
-  if [[ "$sig" == BLOCKED:\ * ]]; then
-    q="${sig#BLOCKED: }"
-    printf 'WORKER BLOCKED: %s — %s' "$name" "$q"
-    return 0
-  fi
-
-  printf 'WORKER IDLE: %s — no DONE/BLOCKED line, check: hc read %s' "$name" "$name"
+  log "idle without DONE/BLOCKED (suppressed): $name"
+  return 1
 }
 
 hash_str() {
@@ -208,16 +256,20 @@ save_hash() {
 # before delivery replace rather than duplicate.
 declare -A QUEUED_MSG=()
 declare -A QUEUED_HASH=()
+declare -A QUEUED_DONE=()
 declare -a QUEUED_ORDER=()
 
 queue_worker() {
   local name="$1"
   local status="${2:-}"
+  local event="${3:-status}"
+  local addr="${4:-}"
   local msg hash prev_hash
 
-  is_worker "$name" || return 0
-  msg="$(classify_worker "$name" "$status")"
-  hash="$(hash_str "$msg")"
+  is_worker "$name" "$addr" || return 0
+  classify_worker "$name" "$status" "$event" || return 0
+  msg="$CW_MSG"
+  hash="$(hash_str "$CW_KEY")"
   prev_hash="$(get_saved_hash "$name")"
 
   if [ "$hash" = "$prev_hash" ]; then
@@ -233,6 +285,7 @@ queue_worker() {
   fi
   QUEUED_MSG["$name"]="$msg"
   QUEUED_HASH["$name"]="$hash"
+  QUEUED_DONE["$name"]="$CW_DONE"
   log "queued $msg"
 }
 
@@ -275,13 +328,27 @@ deliver_queue() {
 
   for name in "${QUEUED_ORDER[@]}"; do
     save_hash "$name" "${QUEUED_HASH[$name]}"
+    [ "${QUEUED_DONE[$name]:-0}" = 1 ] && mark_done_seen "$name"
   done
 
   QUEUED_MSG=()
   QUEUED_HASH=()
+  QUEUED_DONE=()
   QUEUED_ORDER=()
   LAST_SEND_EPOCH="$now"
 }
+
+ensure_state_file
+BOSS_ADDR="$(hc get "$BOSS" --json 2>/dev/null | jq -r '.address // empty' 2>/dev/null || true)"
+BOSS_ADDR="${BOSS_ADDR:-$BOSS}"
+# Snapshot existing Done lines so old work is not re-reported on first start.
+for d in "$WORKSPACE"/agents/*/; do
+  [ -d "$d" ] || continue
+  n="$(basename "$d")"
+  if [ -f "$d/TASKS.md" ] && [ ! -f "$STATE_DIR/$n.done" ]; then
+    mark_done_seen "$n"
+  fi
+done
 
 # --once mode: inspect current live workers once, deliver, exit.
 if [ "$ONCE" -eq 1 ]; then
@@ -291,12 +358,12 @@ if [ "$ONCE" -eq 1 ]; then
     exit 0
   fi
 
-  while IFS=$'\t' read -r name status; do
+  while IFS=$'\t' read -r addr name status; do
     [ -n "$name" ] || continue
     # Skip workers that are actively working
     [ "$status" = "working" ] && continue
-    queue_worker "$name" "$status"
-  done < <(hc ls --json | jq -r '.terminals[]? | [(.name // ""), (.status // "")] | @tsv')
+    queue_worker "$name" "$status" "status" "$addr"
+  done < <(hc ls --json | jq -r '.terminals[]? | [(.address // ""), (.name // ""), ((.status | if type == "object" then (.state // "") else (. // "") end))] | @tsv')
 
   if [ "$DRY_RUN" -eq 1 ]; then
     deliver_queue 1
@@ -368,7 +435,7 @@ handle_event_line() {
       TERM_STATUS["$addr"]="$new_status"
 
       if [ "$prev_status" = "working" ] && { [ "$new_status" = "idle" ] || [ "$new_status" = "done" ] || [ "$new_status" = "blocked" ]; }; then
-        queue_worker "$name" "$new_status"
+        queue_worker "$name" "$new_status" "status" "$addr"
       fi
       ;;
     finished)
@@ -378,7 +445,7 @@ handle_event_line() {
       local prev_state="${TERM_STATE[$addr]:-}"
       TERM_STATE["$addr"]="finished"
       if [ "$prev_state" = "live" ] && [ -n "$name" ]; then
-        queue_worker "$name" "${TERM_STATUS[$addr]:-}"
+        queue_worker "$name" "${TERM_STATUS[$addr]:-}" "finished" "$addr"
       fi
       ;;
     removed)
@@ -405,15 +472,15 @@ poll_once() {
     TERM_STATUS["$addr"]="$status"
 
     if [ "$prev_status" = "working" ] && { [ "$status" = "idle" ] || [ "$status" = "done" ] || [ "$status" = "blocked" ]; }; then
-      queue_worker "$name" "$status"
+      queue_worker "$name" "$status" "status" "$addr"
     fi
-  done < <(hc ls --json | jq -r '.terminals[]? | [.address, (.name // ""), (.state // ""), (.status // "")] | @tsv')
+  done < <(hc ls --json | jq -r '.terminals[]? | [.address, (.name // ""), (.state // ""), ((.status | if type == "object" then (.state // "") else (. // "") end))] | @tsv')
 
   for addr in "${!TERM_STATE[@]}"; do
     if [ "${TERM_STATE[$addr]}" = "live" ] && [ -z "${seen_live[$addr]+set}" ]; then
       name="${TERM_NAME[$addr]:-}"
       TERM_STATE["$addr"]="finished"
-      [ -n "$name" ] && queue_worker "$name" "${TERM_STATUS[$addr]:-}"
+      [ -n "$name" ] && queue_worker "$name" "${TERM_STATUS[$addr]:-}" "finished" "$addr"
     fi
   done
 }
